@@ -22,7 +22,7 @@ for i,g in enumerate(groups):
     left.text(i,p+2,f'{p:.1f}%\n{sum(t.TAN==0)} / {len(t)}',ha='center')
 left.set(xticks=[0,1],xticklabels=names,ylim=(0,100),ylabel='Share of neutrophil-like cells (%)',title='Ccl3 / Lcn2-rich state')
 z=a.loc[genes[:12],[(g,k) for k in [0,1] for g in groups]].T
-im=right.imshow(z,cmap='Blues',vmin=0,vmax=1,aspect='auto')
+im=right.imshow(z,cmap=seq,vmin=0,vmax=1,aspect='auto')
 right.set(yticks=range(4),yticklabels=['State '+str(k)+' | '+name for k in [0,1] for name in names],xticks=range(12),xticklabels=z.columns,title='Fraction of cells with detectable RNA')
 right.tick_params(axis='x',rotation=60)
 fig.colorbar(im,ax=right,shrink=.7)
@@ -30,7 +30,3 @@ save(fig,'10_states')
 c=pd.read_csv(o/'composition.csv')
 assert np.allclose(c.groupby('group').percent.sum(),100)
 assert c.n.sum()==len(m) and m.cell.is_unique
-for i in range(1,11):
-    for ext in ['pdf','png']:
-        files=list(o.glob(f'{i:02}_*.{ext}'))
-        assert len(files)==1 and files[0].stat().st_size>1000

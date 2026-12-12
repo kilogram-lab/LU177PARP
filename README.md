@@ -22,3 +22,14 @@ Tumor-like and immune assignments are provisional. Signature values are unweight
 Run lineage.py, chromosomes.py, signals.py, robustness.py, repair2.py and overview.py in this order after the first analysis. Derived outputs live under 03result/round2. The chromosome analysis downloads the public UCSC mm39 ncbiRefSeq table and caches it locally. Check SHA256 against 6ee9230280a3f9f0c4f4a9be718bcfff840053cb1ef54656bb1f29e532632017 for identical positions. The plots compare expression by genomic region and do not call DNA copy numbers.
 
 N0 and N1 are provisional granulocyte states. The classifier measures similarity to internally defined N1 versus C5, with the opposite library used for training. No external lineage truth is assumed. Marker gates and blind reclustering assess sensitivity. Sources are shares of captured UMIs. Paired RNA detection alone does not measure communication. Repair estimates use shared stratum weights equal to the smaller group count, requiring at least five cells on each side. The reported n for matched summaries is the sum of weights.
+
+## Lcn2 and unified figure edition
+
+Run lcn2.py and stroma.py after the follow-up analyses. Both read local matrices and annotations. The Lcn2 panel separates library contribution, detection, expression, non-Lcn2 depth matching and sensitivity gates. Subclusters are exploratory and numbered within their respective parent. Candidate receptors are not functional evidence.
+
+For a full redraw from existing analysis objects, run the following Python scripts in sequence.
+
+    plots.py atlas.py focus.py states.py lineage.py signals.py overview.py
+    chromosomes.py repair2.py sensitivity.py lcn2.py stroma.py verify_figures.py
+
+theme.py defines the ordered figure list, the white-background [ggsci NPG-inspired palette](https://nanx.me/ggsci/articles/ggsci.html), neutral extensions for mixed labels, and the shared PDF and 350 dpi PNG exports. The current figure edition is in 03result/Figures_NPG. Verification checks filenames, page boundaries, labels, proportions and image density. It writes a bookmarked PDF atlas and manifest in 03result/LCN2.

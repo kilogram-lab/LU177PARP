@@ -36,7 +36,7 @@ for fold in [0,1,2]:
         if fold==2 and len(control)==4:
             z.to_csv(d/'profiles.csv')
             fig,a=plt.subplots(figsize=(15,6),layout='constrained')
-            im=a.imshow(z.T,cmap='RdBu_r',vmin=-.5,vmax=.5,aspect='auto')
+            im=a.imshow(z.T,cmap=div,vmin=-.5,vmax=.5,aspect='auto')
             a.set(yticks=range(len(z.columns)),yticklabels=[g+' '+k for g,k in z.columns],title='Autosomal RNA patterns   |   100-gene bins, centered log2 ratios')
             tick=[];lab=[]
             for chrom in z.index.levels[0]:

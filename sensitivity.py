@@ -43,6 +43,6 @@ for a,(col,title) in zip(axes,[('TAN_pct','Neutrophil-like | ligand'),('CD8_pct'
         t=pairtable[(pairtable.group==g)&(pairtable['mode']=='all')]
         a.barh(np.arange(len(t))+.36*(i-.5),t[col],height=.35,color=colors[i],label=names[i])
     a.set(yticks=range(len(t)),yticklabels=[l+' / '+k for l,k in pairs],xlabel='Transcript detected (%)',title=title,xlim=(0,85 if col=='TAN_pct' else 30))
-    a.legend(frameon=False,loc='lower right')
+    a.legend(frameon=False,loc='upper center',bbox_to_anchor=(.5,-.15),ncol=2)
     a.invert_yaxis()
 save(fig,'09_pairs')

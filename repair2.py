@@ -33,13 +33,13 @@ for mode,b in r.groupby('strata'):
     print(mode,delta.round(4).to_string())
     if mode=='cl+phase+bin':
         print(b[b.scope.isin(['Core','Expanded'])].round(4).to_string(index=False))
-        fig,ax=plt.subplots(1,2,figsize=(14,6),layout='constrained',gridspec_kw={'width_ratios':[3,1]})
+        fig,ax=plt.subplots(1,2,figsize=(16,7),layout='constrained',gridspec_kw={'width_ratios':[3,1]})
         for a,keys,title in zip(ax,[mods[:-1],['both']],['Mean score difference','Double high (pp)']):
             mat=delta[keys]
             mx=abs(mat.values).max()
-            im=a.imshow(mat,cmap='RdBu_r',vmin=-mx,vmax=mx,aspect='auto')
+            im=a.imshow(mat,cmap=div,vmin=-mx,vmax=mx,aspect='auto')
             a.set(xticks=range(len(keys)),xticklabels=keys,yticks=range(len(mat)),yticklabels=mat.index,title=title)
             for i,row in enumerate(mat.values):
-                for j,val in enumerate(row):a.text(j,i,f'{val:+.3f}',ha='center',va='center',color='white' if abs(val)>mx*.6 else 'black',fontsize=12)
+                for j,val in enumerate(row):a.text(j,i,f'{val:+.3f}',ha='center',va='center',color='white' if abs(val)>mx*.6 else 'black',fontsize=13)
         fig.suptitle('Lu-177 minus NC   |   matched by cluster, phase proxy and UMI bin')
         save(fig,'round2/15_repair')

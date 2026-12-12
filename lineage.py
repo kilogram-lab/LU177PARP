@@ -17,12 +17,12 @@ def get(genes):
     if min(j)<0:print('missing',np.array(a)[j<0])
     return pd.DataFrame(x[:,j[j>=0]].toarray(),columns=np.array(a)[j>=0])
 def plot(z,title,file,fmt='.1f'):
-    fig,a=plt.subplots(figsize=(max(9,z.shape[1]*1.55),max(4,z.shape[0]*.54+2)),layout='constrained')
-    im=a.imshow(z,cmap='Blues',aspect='auto',vmin=0)
+    fig,a=plt.subplots(figsize=(max(11,z.shape[1]*1.6),max(4,z.shape[0]*.64+2)),layout='constrained')
+    im=a.imshow(z,cmap=seq,aspect='auto',vmin=0)
     a.set(xticks=range(len(z.columns)),xticklabels=z.columns,yticks=range(len(z)),yticklabels=z.index,title=title)
     a.tick_params(axis='x',rotation=35)
     for i,r in enumerate(z.values):
-        for j,v in enumerate(r):a.text(j,i,format(v,fmt),ha='center',va='center',color='white' if v>z.max().max()*.55 else 'black',fontsize=12)
+        for j,v in enumerate(r):a.text(j,i,format(v,fmt),ha='center',va='center',color='white' if v>z.max().max()*.69 else 'black',fontsize=14)
     save(fig,'round2/'+file)
 if __name__=='__main__':
     mods={'Gran':'Csf3r Cxcr2 Retnlg Ly6g Mmp8 Ngp Camp Ltf Elane Mpo Cebpe Gfi1 Wfdc21 Mmp9',

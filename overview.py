@@ -1,7 +1,7 @@
 from lineage import *
 t=pd.read_csv(d/'myeloid_cells.csv')
 t=t[t.state.isin(['N0','N1'])]
-fig,axes=plt.subplots(1,3,figsize=(18,6),layout='constrained')
+fig,axes=plt.subplots(1,3,figsize=(19,6),layout='constrained')
 rows=[]
 for label,sel in [('All',t.state.notna()),('1+ markers',t.gate),('2+ markers',t.strict)]:
     for g in groups:
@@ -22,5 +22,5 @@ for i,g in enumerate(groups):
         ax.barh(y,v.expected*100,.34,color=colors[i])
         ax.set(yticks=range(3),yticklabels=genes,xlim=(0,mx),xlabel='Expected detection (%)',title=('N0 | 800 UMI' if state=='N0' else 'CD8-like | 1,200 UMI'))
 for a in axes:a.invert_yaxis()
-axes[0].legend(loc='lower right',frameon=False)
+axes[0].legend(loc='upper center',bbox_to_anchor=(.5,-.13),ncol=2,frameon=False)
 save(fig,'round2/16_overview')

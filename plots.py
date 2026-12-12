@@ -5,14 +5,9 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 o=Path(__file__).resolve().parents[1]/'03result'
-plt.rcParams.update({'font.size':14,'axes.spines.top':False,'axes.spines.right':False,'pdf.fonttype':42})
+from theme import *
 groups=['control','Lu177']
 names=['NC','Lu-177']
-colors=['#257D89','#CE583B']
-def save(fig,name):
-    for ext in ['pdf','png']:
-        fig.savefig(o/(name+'.'+ext),dpi=350,bbox_inches='tight')
-    plt.close(fig)
 if __name__=='__main__':
     q=pd.read_csv(o/'qc.csv')
     rows=[]
