@@ -33,3 +33,7 @@ For a full redraw from existing analysis objects, run the following Python scrip
     chromosomes.py repair2.py sensitivity.py lcn2.py stroma.py verify_figures.py
 
 theme.py defines the ordered figure list, the white-background [ggsci NPG-inspired palette](https://nanx.me/ggsci/articles/ggsci.html), neutral extensions for mixed labels, and the shared PDF and 350 dpi PNG exports. The current figure edition is in 03result/Figures_NPG. Verification checks filenames, page boundaries, labels, proportions and image density. It writes a bookmarked PDF atlas and manifest in 03result/LCN2.
+
+## Focused manuscript figures
+
+Run python manuscript.py after the full workflow. It reconstructs panel scores from normalized counts, cross-checks both weighting schemes, calculates leave-one-gene-out contrasts, and exports two figures and nine CSV tables under 04output. T1 to T5 contain the main numeric results. S1 to S4 contain the gene panels, marker data, stratum weights and omission diagnostics. No compound was tested in these libraries. Group differences are descriptive.
