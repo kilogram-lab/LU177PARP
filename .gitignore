@@ -25,3 +25,5 @@
 !verify_figures.py
 !manuscript.py
 !label_groups.py
+!merged_groups.py
+!marker_check.py
