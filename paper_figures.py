@@ -1,0 +1,142 @@
+"""Build the two main figures and an explicit supplement from frozen results."""
+from plots import o,plt,np,pd,colors,names,groups,NPG,div
+from PIL import Image
+import fitz,shutil,hashlib
+d=o/'tumor_v1'
+a,b,c=[d/k for k in ['figure09','figure10_11','figure12_13']]
+root=o.parent/'04output'
+main,sup,tables=[root/k for k in ['01_Main','02_Supplement','03_Tables']]
+for p in [main,sup,tables]:
+    p.mkdir(exist_ok=True,parents=True)
+m=pd.read_csv(d/'07_cells.csv')
+comp=pd.read_csv(d/'08_composition.csv',index_col=0)
+p=pd.read_csv(a/'09B_percent.csv')
+assert len(m)==23075 and m.cell.is_unique
+pd.testing.assert_frame_equal(pd.crosstab(m.state,m.group)[groups],comp[groups],check_names=False)
+states=comp.index
+pal=dict(zip(states,[NPG[i] for i in [3,2,4,5,7,8,6]]))
+plt.rcParams.update({'font.size':10,'axes.labelsize':10,'axes.titlesize':12,'axes.titlepad':8,'legend.fontsize':9})
+def title(ax,key,label):
+    ax.set_title(key+'   '+label,loc='left',weight='bold')
+def save(fig,key):
+    for ext in ['pdf','png']:
+        fig.savefig(main/(key+'.'+ext),dpi=350)
+    plt.close(fig)
+def embed(ax,v):
+    v=v.sample(frac=1,random_state=177)
+    ax.scatter(v.u,v.v,c=v.state.map(pal),s=1.9,lw=0,rasterized=True)
+    for k,g in m.groupby('state'):
+        ax.text(g.u.median(),g.v.median(),k,ha='center',va='center',weight='bold',
+                bbox=dict(fc='white',ec='none',alpha=.9,pad=1))
+    ax.set(xlim=(m.u.min()-.5,m.u.max()+.5),ylim=(m.v.min()-.5,m.v.max()+.5),xticks=[],yticks=[],xlabel='UMAP 1',ylabel='UMAP 2')
+fig,axes=plt.subplots(3,2,figsize=(10.6,11.7),layout='constrained')
+ax=axes[0,0]
+embed(ax,m)
+title(ax,'A','Tumor compartment  ·  23,075 cells')
+ax=axes[0,1]
+title(ax,'B','State markers')
+ax.axis('off')
+for i,r in pd.read_csv(d/'07_states.csv').iterrows():
+    y=.93-i*.143
+    ax.scatter(.03,y,s=80,c=pal[r.state])
+    ax.text(.075,y,r.state,va='center',weight='bold')
+    ax.text(.16,y+.027,r.description,weight='bold',va='center')
+    ax.text(.16,y-.032,r.markers,va='center',fontsize=9)
+    ax.text(.99,y,f'{r.cells:,}',ha='right',va='center')
+ax.set(xlim=(0,1),ylim=(0,1))
+for i,g in enumerate(groups):
+    ax=axes[1,i]
+    embed(ax,m[m.group==g])
+    title(ax,'CD'[i],names[i]+f'  ·  {comp[g].sum():,} cells')
+for j,ax in enumerate(axes[2]):
+    for i,g in enumerate(groups):
+        vals=comp[g+'_pct'] if j==0 else 100-p[p.group==g].set_index('state').loc[states,'Other']
+        bars=ax.barh(np.arange(7)+(i-.5)*.37,vals,height=.34,color=colors[i],label=names[i])
+        ax.bar_label(bars,fmt='%.1f',padding=3,fontsize=8)
+    ax.set(yticks=range(7),yticklabels=states,xlim=(0,[32,116][j]),xlabel=['Share of tumor cells (%)','S-like or G2/M-like cells within state (%)'][j])
+    ax.invert_yaxis()
+    ax.legend(loc='lower right',facecolor='white',framealpha=1)
+    title(ax,'EF'[j],['Relative abundance','Cycling profiles'][j])
+save(fig,'01_Tumor_states')
+fig=plt.figure(figsize=(11.3,12),layout='constrained')
+grid=fig.add_gridspec(3,2,height_ratios=[1.05,1,.97])
+def heat(ax,z,limit):
+    ax.imshow(z,cmap=div,vmin=-limit,vmax=limit,aspect='auto')
+    ax.set(yticks=range(len(z)),yticklabels=z.index,xticks=range(z.shape[1]),xticklabels=z.columns)
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0,pad=5)
+    ax.spines[:].set_visible(False)
+    for i,row in enumerate(z.values):
+        for j,v in enumerate(row):
+            ax.text(j,i,f'{v:+.2f}' if abs(v)>=.005 else '0.00',ha='center',va='center',fontsize=9,color='white' if abs(v)>.85*limit else '#172C42')
+ax=fig.add_subplot(grid[0,0])
+genes='Mki67 Rpa1 Rad51 Parp1 Parp2 Xrcc1 Lig3 Tdp1 Pnkp Aptx'.split()
+heat(ax,pd.read_csv(b/'10_targets.csv').pivot(index='gene',columns='state',values='logFC').loc[genes],1)
+title(ax,'A','Lu-177 vs NC  ·  log₂ fold change')
+ax=fig.add_subplot(grid[0,1])
+terms=['HALLMARK_E2F_TARGETS','HALLMARK_G2M_CHECKPOINT','mmu03030 DNA replication','REACTOME_ACTIVATION_OF_ATR_IN_RESPONSE_TO_REPLICATION_STRESS','HALLMARK_DNA_REPAIR','mmu03410 Base excision repair','GOBP_BASE_EXCISION_REPAIR','SSBR','HR','DDR']
+t=pd.read_csv(b/'11_GSEA.csv')
+z=t.pivot(index='pathway',columns='state',values='logFC').loc[terms]
+z.index=['E2F targets','G2/M checkpoint','DNA replication','ATR response','DNA repair','BER (KEGG)','BER (GO)','SSBR','HR','DDR']
+heat(ax,z,1)
+title(ax,'B','Signed enrichment scores')
+curves=pd.read_csv(b/'11_S1_curves.csv')
+for j,i in enumerate([3,5]):
+    ax=fig.add_subplot(grid[1,j])
+    for mode,col,lab in [('logFC',colors[1],'Raw'),('balanced',NPG[3],'Balanced')]:
+        u=curves[(curves.pathway==terms[i])&(curves['mode']==mode)]
+        xx=np.linspace(0,100,len(u))
+        es=u.running.iloc[np.argmax(abs(u.running.values))]
+        ax.plot(xx,u.running,color=col,lw=1.6,label=f'{lab}  {es:+.2f}')
+        if mode=='logFC':
+            ax.vlines(xx[u.hit],-.16,-.1,color='#52606e',lw=.55)
+    ax.axhline(0,color='grey',lw=.6)
+    ax.set(xlim=(0,100),ylim=(-.19,.8),xlabel='Lu-177 higher   ←   Gene rank (%)   →   NC higher',ylabel='Running ES')
+    ax.legend(loc='upper right')
+    title(ax,'CD'[j],['S1  ·  ATR response to replication stress','S1  ·  Base excision repair'][j])
+q=pd.read_csv(c/'13_checks.csv').query("metric=='Q75'").set_index('group').loc[groups]
+for i,cols in enumerate([['R_pct','T_pct','pct'],['balanced','conditional']]):
+    ax=fig.add_subplot(grid[2,i])
+    for j,g in enumerate(groups):
+        bars=ax.bar(np.arange(len(cols))+(j-.5)*.36,q.loc[g,cols].astype(float),width=.34,color=colors[j],label=names[j])
+        ax.bar_label(bars,fmt='%.2f',padding=3,fontsize=9)
+    ax.set(xticks=range(len(cols)),xticklabels=[['SSBR high','Stress high','Both high'],['Observed','Expected']][i],ylabel='S1 cells (%)',ylim=(0,[45,14][i]))
+    ax.legend(ncol=2,loc='upper center')
+    title(ax,'EF'[i],['S1  ·  Scores above NC cutoffs','S1  ·  Balanced dual-high fraction'][i])
+save(fig,'02_S1_repair')
+sources=[o/'Figures_NPG'/k for k in ['01_QC','02_PCA','03_clusters','04_markers']]+[o/'05_groups_labeled_merged_NPG',o/'06_composition_final_v1_NPG']+[a/k for k in ['09A_share','09B_cycle','09C_stem','09D_survival','09E_stress','09F_IFN','09G_profiles']]+[b/k for k in ['10A_expression','10B_genes','11A_pathways','11B_S1_GSEA','11C_S1_GO_KEGG']]+[c/'12_S1_joint',c/'13_S1_checks']
+book=fitz.open()
+toc=[]
+rows=[]
+def record(file,source):
+    rows.append([file.relative_to(root),source,hashlib.sha256(file.read_bytes()).hexdigest()])
+for idx,src in enumerate([main/'01_Tumor_states',main/'02_S1_repair']+sources):
+    target=src if idx<2 else sup/f'S{idx-1:02}_{src.name}'
+    for ext in ['.pdf','.png']:
+        dest=target.with_suffix(ext)
+        if idx>=2:
+            shutil.copyfile(src.with_suffix(ext),dest)
+            assert src.with_suffix(ext).read_bytes()==dest.read_bytes()
+        if ext=='.png':
+            with Image.open(dest) as im:
+                assert min(im.info['dpi'])>=299
+        record(dest,src.relative_to(o) if idx>=2 else ['07,08,09B','10,11,12,13'][idx])
+    with fitz.open(target.with_suffix('.pdf')) as f:
+        assert len(f)==1
+        toc.append([1,target.name,len(book)+1])
+        book.insert_pdf(f)
+book.set_toc(toc)
+book.save(root/'Figures.pdf',garbage=3,deflate=True)
+book.close()
+for folder,keys in [(o,'QC_summary 06_composition_final_v1'),(d,'07_states 07_markers 08_composition'),(a,'09A 09B 09B_percent 09F_detection 09G genes leave_one_out'),(b,'10_summary 10_S0 10_S1 10_S4 10_S5 10_S1_phase 10_targets 10_weights 11C_terms 11_drop_targets 11_top_GO_BP 11_top_Hallmark 11_top_KEGG 11_top_Reactome'),(c,'11B_gene_set_null 12_phase 13_checks 13_strata')]:
+    for key in keys.split():
+        src=folder/(key+'.csv')
+        dest=tables/(('09_' if folder==a and not key.startswith('09') else '')+src.name)
+        shutil.copyfile(src,dest)
+        record(dest,src.relative_to(o))
+terms.extend(["mmu03430 Mismatch repair","mmu03460 Fanconi anemia pathway","GOBP_DNA_REPLICATION","REACTOME_DNA_REPAIR","Replication stress","BER"])
+for data,key in [(t[t.pathway.isin(terms)],'11_GSEA'),(pd.read_csv(c/'11B_four.csv'),'11B_four')]:
+    dest=tables/(key+'_selected.csv')
+    data.rename(columns={'logFC':'signed_ES'}).to_csv(dest,index=False)
+    record(dest,key+'.csv')
+pd.DataFrame(rows,columns=['output','source','sha256']).to_csv(root/'Index.csv',index=False)
