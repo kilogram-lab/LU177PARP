@@ -48,3 +48,5 @@ For within-state Figures 09 and 10 run state_contrasts.py, state_pathways.py and
 New Figure 09 (independent of old expression contrasts): after Figures 07–08 and the archived mouse GMT download, run screen09.py then plot09.py. Outputs stay under 03result/tumor_v1/figure09. IRDS core uses three mouse counterparts from PMID 19001271 for descriptive purposes only.
 
 Figures 10 and 11: after screen09.py, run focus_states.py then plot_focus_states.py. This branch requires the archived sources.csv and local gene sets from tumor_screen.py. The four within-state contrasts, descriptive GSEA, overlap tables and plots are saved locally in 03result/tumor_v1/figure10_11.
+
+Figures 12 and 13: after focus_states.py run s1_joint.py then plot_s1_joint.py. Run s1_null.py for the supplemental Figure 11B competitive gene-set statistics (not a condition test). Results stay in 03result/tumor_v1/figure12_13.
