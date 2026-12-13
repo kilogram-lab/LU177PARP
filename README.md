@@ -37,3 +37,8 @@ theme.py defines the ordered figure list, the white-background [ggsci NPG-inspir
 ## Focused manuscript figures
 
 Run python manuscript.py after the full workflow. It reconstructs panel scores from normalized counts, cross-checks both weighting schemes, calculates leave-one-gene-out contrasts, and exports two figures and nine CSV tables under 04output. T1 to T5 contain the main numeric results. S1 to S4 contain the gene panels, marker data, stratum weights and omission diagnostics. No compound was tested in these libraries. Group differences are descriptive.
+
+### Final v1 tumor branch (07–10)
+
+After final_annotation.py, run tumor_v1.py, tumor_screen.py, then tumor_figures.py with Python from this folder.
+Keep console versions and all outputs locally in 03result/tumor_v1. The screen downloads mouse MSigDB 2025.1 and KEGG mmu if missing. Retain the local input files for exact reproduction because KEGG is live. See sources.csv for checksums. Scores are descriptive weighted running sums without inference. The seven state descriptions in the renderer refer to this fixed dataset and seed.
