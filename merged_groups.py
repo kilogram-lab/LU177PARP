@@ -26,11 +26,18 @@ for row in pd.read_csv(o/'composition.csv').itertuples():
     assert ((m.group == row.group) & (m.type == row.type)).sum() == row.n
 
 # Merge only the display classes, preserving the upstream annotations.
-labels.pop('Unresolved ECM / epithelial')
-m['type'] = m.type.replace({'Unresolved ECM / epithelial': 'Tumor-like epithelial'})
+display_map = {
+    'Unresolved ECM / epithelial': 'Tumor-like epithelial',
+    'Mixed lymphoid': 'T / NK',
+    'Mixed granulocyte': 'Neutrophil-like',
+}
+for source in display_map:
+    labels.pop(source)
+m['type'] = m.type.replace(display_map)
+assert set(m.type) == set(labels)
 counts = pd.crosstab(m.group, m.type).reindex(index=groups, columns=list(labels))
 counts.columns = [labels[k][0] for k in counts.columns]
-assert counts.sum().sum() == len(m)
+assert counts.sum(axis=1).eq(m.groupby('group').size().reindex(groups)).all()
 counts.to_csv(o/'05_groups_merged_counts.csv')
 
 def draw(palette, stem):
@@ -55,7 +62,7 @@ def draw(palette, stem):
     axes[0].set_ylabel('UMAP 2')
     handles = [Line2D([],[],marker='o',ms=10,ls='',color=palette[k],
                       label=labels[k][0]) for k in labels]
-    fig.legend(handles=handles,ncol=5,loc='lower center',bbox_to_anchor=(.52,.015),
+    fig.legend(handles=handles,ncol=4,loc='lower center',bbox_to_anchor=(.52,.015),
                columnspacing=1.7,handletextpad=.35,fontsize=14)
     for ext in ['pdf','png']:
         path = o/(stem+'.'+ext)
