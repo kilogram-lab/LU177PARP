@@ -44,3 +44,5 @@ After final_annotation.py, run tumor_v1.py, tumor_screen.py, then tumor_figures.
 Keep console versions and all outputs locally in 03result/tumor_v1. The screen downloads mouse MSigDB 2025.1 and KEGG mmu if missing. Retain the local input files for exact reproduction because KEGG is live. See sources.csv for checksums. Scores are descriptive weighted running sums without inference. The seven state descriptions in the renderer refer to this fixed dataset and seed.
 
 For within-state Figures 09 and 10 run state_contrasts.py, state_pathways.py and state_figures.py in order after the tumor branch. These verify the archived sources and write to 03result/tumor_v1/by_state. Balanced contrasts use shared weights by state, cycle proxy and depth. No inferential tests are performed.
+
+New Figure 09 (independent of old expression contrasts): after Figures 07–08 and the archived mouse GMT download, run screen09.py then plot09.py. Outputs stay under 03result/tumor_v1/figure09. IRDS core uses three mouse counterparts from PMID 19001271 for descriptive purposes only.
