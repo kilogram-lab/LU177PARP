@@ -1,4 +1,4 @@
-"""Build the two main figures and an explicit supplement from frozen results."""
+"""Build the three main figures and an explicit supplement from frozen results."""
 from plots import o,plt,np,pd,colors,names,groups,NPG,div
 from PIL import Image
 import fitz,shutil,hashlib
@@ -29,7 +29,7 @@ def embed(ax,v):
         ax.text(g.u.median(),g.v.median(),k,ha='center',va='center',weight='bold',
                 bbox=dict(fc='white',ec='none',alpha=.9,pad=1))
     ax.set(xlim=(m.u.min()-.5,m.u.max()+.5),ylim=(m.v.min()-.5,m.v.max()+.5),xticks=[],yticks=[],xlabel='UMAP 1',ylabel='UMAP 2')
-fig,axes=plt.subplots(3,2,figsize=(10.6,11.7),layout='constrained')
+fig,axes=plt.subplots(4,2,figsize=(10.6,14.5),layout='constrained')
 ax=axes[0,0]
 embed(ax,m)
 title(ax,'A','Tumor compartment  ·  23,075 cells')
@@ -57,7 +57,30 @@ for j,ax in enumerate(axes[2]):
     ax.invert_yaxis()
     ax.legend(loc='lower right',facecolor='white',framealpha=1)
     title(ax,'EF'[j],['Relative abundance','Cycling profiles'][j])
-save(fig,'01_Tumor_states')
+scores=pd.read_csv(a/'cells.csv',usecols=['state','group','Proliferation'])
+ref=scores.loc[scores.state!='S6','Proliferation']
+means=scores.groupby(['state','group']).Proliferation.mean().unstack().loc[states,groups]
+levels=(means-ref.mean())/ref.std()
+delta=levels[groups[1]]-levels[groups[0]]
+check=pd.read_csv(a/'09G.csv').query("module=='Proliferation'").set_index('state').loc[states]
+np.testing.assert_allclose(delta,check.delta,atol=1e-6)
+np.testing.assert_allclose(levels[groups[1]],check.level,atol=1e-6)
+ax=axes[3,0]
+title(ax,'G','Proliferation score by library')
+ax.axvline(0,color='0.75',lw=.8)
+for j,g in enumerate(groups):
+    ax.scatter(levels[g],np.arange(7)+(j-.5)*.24,s=38,c=colors[j],label=names[j])
+ax.set(yticks=range(7),yticklabels=states,xlim=(-.95,1.42),xlabel='Mean score relative to pooled S0–S5 (SD)')
+ax.invert_yaxis()
+ax.legend(loc='lower right',ncol=2)
+ax=axes[3,1]
+title(ax,'H','Within-state proliferation score difference')
+ax.axvline(0,color='0.65',lw=.9)
+bars=ax.barh(range(7),delta,color=[pal[k] for k in states],height=.57)
+ax.bar_label(bars,labels=[f'{x:+.3f}' if abs(x)>=.0005 else '≈0.000' for x in delta],padding=4)
+ax.set(yticks=range(7),yticklabels=states,xlim=(-.06,.32),xlabel='Lu-177 minus NC (reference SD)')
+ax.invert_yaxis()
+save(fig,'02_Tumor_states')
 fig=plt.figure(figsize=(11.3,12),layout='constrained')
 grid=fig.add_gridspec(3,2,height_ratios=[1.05,1,.97])
 def heat(ax,z,limit):
@@ -103,24 +126,36 @@ for i,cols in enumerate([['R_pct','T_pct','pct'],['balanced','conditional']]):
     ax.set(xticks=range(len(cols)),xticklabels=[['SSBR high','Stress high','Both high'],['Observed','Expected']][i],ylabel='S1 cells (%)',ylim=(0,[45,14][i]))
     ax.legend(ncol=2,loc='upper center')
     title(ax,'EF'[i],['S1  ·  Scores above NC cutoffs','S1  ·  Balanced dual-high fraction'][i])
-save(fig,'02_S1_repair')
+save(fig,'03_S1_repair')
 sources=[o/'Figures_NPG'/k for k in ['01_QC','02_PCA','03_clusters','04_markers']]+[o/'05_groups_labeled_merged_NPG',o/'06_composition_final_v1_NPG']+[a/k for k in ['09A_share','09B_cycle','09C_stem','09D_survival','09E_stress','09F_IFN','09G_profiles']]+[b/k for k in ['10A_expression','10B_genes','11A_pathways','11B_S1_GSEA','11C_S1_GO_KEGG']]+[c/'12_S1_joint',c/'13_S1_checks']
+# Preserve vector labels from the four data-derived atlas PDFs.
+atlas=fitz.open()
+page=atlas.new_page(width=850,height=1030)
+boxes=[(12,28,359,312),(370,28,838,312),(12,345,838,693),(12,725,838,1022)]
+for key,src,box in zip('ABCD',sources[2:6],boxes):
+    page.insert_text((box[0],box[1]-6),key,fontsize=17,fontname='hebo',color=(.08,.19,.29))
+    with fitz.open(src.with_suffix('.pdf')) as pdf:
+        page.show_pdf_page(fitz.Rect(box),pdf,0)
+atlas.save(main/'01_Atlas.pdf',deflate=True)
+page.get_pixmap(dpi=350).save(main/'01_Atlas.png')
+atlas.close()
+sources=sources[:2]+sources[6:]
 book=fitz.open()
 toc=[]
 rows=[]
 def record(file,source):
     rows.append([file.relative_to(root),source,hashlib.sha256(file.read_bytes()).hexdigest()])
-for idx,src in enumerate([main/'01_Tumor_states',main/'02_S1_repair']+sources):
-    target=src if idx<2 else sup/f'S{idx-1:02}_{src.name}'
+for idx,src in enumerate([main/'01_Atlas',main/'02_Tumor_states',main/'03_S1_repair']+sources):
+    target=src if idx<3 else sup/f'S{idx-2:02}_{src.name}'
     for ext in ['.pdf','.png']:
         dest=target.with_suffix(ext)
-        if idx>=2:
+        if idx>=3:
             shutil.copyfile(src.with_suffix(ext),dest)
             assert src.with_suffix(ext).read_bytes()==dest.read_bytes()
         if ext=='.png':
             with Image.open(dest) as im:
                 assert min(im.info['dpi'])>=299
-        record(dest,src.relative_to(o) if idx>=2 else ['07,08,09B','10,11,12,13'][idx])
+        record(dest,src.relative_to(o) if idx>=3 else ['03,04,05,06','07,08,09B,09G','10,11,12,13'][idx])
     with fitz.open(target.with_suffix('.pdf')) as f:
         assert len(f)==1
         toc.append([1,target.name,len(book)+1])
