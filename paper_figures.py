@@ -2,6 +2,7 @@
 from plots import o,plt,np,pd,colors,names,groups,NPG,div
 from PIL import Image
 import fitz,shutil,hashlib
+from scipy import sparse
 d=o/'tumor_v1'
 a,b,c=[d/k for k in ['figure09','figure10_11','figure12_13']]
 root=o.parent/'04output'
@@ -34,9 +35,19 @@ ax=axes[0,0]
 embed(ax,m)
 title(ax,'A','Tumor compartment  ·  23,075 cells')
 ax=axes[0,1]
-title(ax,'B','State markers')
+title(ax,'B','Tumor states and representative markers')
+labels=['Top2a-high mitotic','Mt1/Mt2-high','Fos-high immediate early',
+        'Sparc-high matrix-associated','H2az1-high histone-rich',
+        'Nfkbia/Cxcl1-high','Low-UMI, unresolved']
+markers=['Top2a, Ube2c, Hmgb2','Mt1, Mt2, Eif4ebp1, Odc1','Fos, Fosb, Btg2',
+         'Sparc, Mgp, Cst3','H2az1, H2ac24, Hmgb2','Nfkbia, Cxcl1, Nfkb1','Cmss1, Cdk8, Gphn']
+info=pd.read_csv(d/'07_states.csv')
+assert list(info.state)==list(states)
+info['description']=labels
+info['markers']=markers
+info.to_csv(tables/'07_named_states.csv',index=False)
 ax.axis('off')
-for i,r in pd.read_csv(d/'07_states.csv').iterrows():
+for i,r in info.iterrows():
     y=.93-i*.143
     ax.scatter(.03,y,s=80,c=pal[r.state])
     ax.text(.075,y,r.state,va='center',weight='bold')
@@ -126,7 +137,53 @@ for i,cols in enumerate([['R_pct','T_pct','pct'],['balanced','conditional']]):
     ax.set(xticks=range(len(cols)),xticklabels=[['SSBR high','Stress high','Both high'],['Observed','Expected']][i],ylabel='S1 cells (%)',ylim=(0,[45,14][i]))
     ax.legend(ncol=2,loc='upper center')
     title(ax,'EF'[i],['S1  ·  Scores above NC cutoffs','S1  ·  Balanced dual-high fraction'][i])
+fig.suptitle('Mt1/Mt2-high tumor cells (S1) and comparator states',weight='bold',fontsize=14)
 save(fig,'03_S1_repair')
+
+# Confirm marker levels within libraries and repeat proportions with fixed state IDs.
+refidx=pd.Index(pd.read_csv(o/'map.csv').cell)
+feat=pd.Index(pd.read_csv(o/'genes.csv').gene)
+genes2=list(dict.fromkeys(', '.join(markers).split(', ')))
+assert refidx.is_unique and feat.is_unique and set(genes2)<=set(feat) and m.cell.isin(refidx).all()
+expr=sparse.load_npz(o/'log.npz').tocsr()[:,feat.get_indexer(genes2)][refidx.get_indexer(m.cell)]
+audit=m[['cell','state','group','cl']].copy()
+audit[genes2]=expr.toarray()
+audit=audit.merge(pd.read_csv(a/'cells.csv',usecols=['cell','phase']),on='cell',validate='1:1')
+assert len(audit)==len(m) and audit.phase.notna().all()
+levels=audit.groupby(['group','state'])[genes2].mean()
+levels.to_csv(tables/'07_marker_means.csv')
+audit['cycling']=audit.phase!='Other'
+checks=[]
+for subset,v in [('All',audit),('Without C0/C6',audit[~audit.cl.isin([0,6])])]:
+    for g in groups:
+        total=v[v.group==g]
+        sub=total[total.state=='S1']
+        checks.append([subset,g,len(total),len(sub),sub.cycling.sum(),100*len(sub)/len(total),100*sub.cycling.mean()])
+out=pd.DataFrame(checks,columns=['subset','group','total','S1','cycling','share_pct','cycling_pct'])
+out.to_csv(tables/'07_S1_sensitivity.csv',index=False)
+fig,axes=plt.subplots(2,2,figsize=(10,7),layout='constrained')
+for j,g in enumerate(groups):
+    ax=axes[0,j]
+    z=levels.loc[g,['Mt1','Mt2']].loc[states]
+    ax.imshow(z,cmap='Blues',vmin=1.4,vmax=3.2,aspect='auto')
+    ax.set(xticks=[0,1],xticklabels=z.columns,yticks=range(7),yticklabels=states)
+    for i,row in enumerate(z.values):
+        for k,x in enumerate(row):
+            ax.text(k,i,f'{x:.2f}',ha='center',va='center',color='white' if x>2.45 else '#132F48')
+    title(ax,'AB'[j],names[j]+'  ·  Mean log-normalized expression')
+for j,col in enumerate(['share_pct','cycling_pct']):
+    ax=axes[1,j]
+    for k,g in enumerate(groups):
+        bars=ax.bar(np.arange(2)+(k-.5)*.34,out[out.group==g][col],.34,label=names[k],color=colors[k])
+        ax.bar_label(bars,fmt='%.2f',padding=3)
+    ax.set(xticks=[0,1],xticklabels=['All tumor states','Without C0/C6'],ylim=(0,[45,76][j]),ylabel='Cells (%)')
+    ax.legend(ncol=2,loc='upper center')
+    title(ax,'CD'[j],['S1 share of tumor compartment','Cycling fraction within S1'][j])
+save_path=d/'17_state_checks'
+for ext in ['.pdf','.png']:
+    fig.savefig(save_path.with_suffix(ext),dpi=350)
+plt.close(fig)
+print(out.to_string(index=False))
 sources=[o/'Figures_NPG'/k for k in ['01_QC','02_PCA','03_clusters','04_markers']]+[o/'05_groups_labeled_merged_NPG',o/'06_composition_final_v1_NPG']+[a/k for k in ['09A_share','09B_cycle','09C_stem','09D_survival','09E_stress','09F_IFN','09G_profiles']]+[b/k for k in ['10A_expression','10B_genes','11A_pathways','11B_S1_GSEA','11C_S1_GO_KEGG']]+[c/'12_S1_joint',c/'13_S1_checks']
 # Preserve vector labels from the four data-derived atlas PDFs.
 atlas=fitz.open()
@@ -139,7 +196,7 @@ for key,src,box in zip('ABCD',sources[2:6],boxes):
 atlas.save(main/'01_Atlas.pdf',deflate=True)
 page.get_pixmap(dpi=350).save(main/'01_Atlas.png')
 atlas.close()
-sources=sources[:2]+sources[6:]
+sources=sources[:2]+sources[6:]+[save_path]
 book=fitz.open()
 toc=[]
 rows=[]
@@ -174,4 +231,6 @@ for data,key in [(t[t.pathway.isin(terms)],'11_GSEA'),(pd.read_csv(c/'11B_four.c
     dest=tables/(key+'_selected.csv')
     data.rename(columns={'logFC':'signed_ES'}).to_csv(dest,index=False)
     record(dest,key+'.csv')
+for key in ['07_named_states','07_marker_means','07_S1_sensitivity']:
+    record(tables/(key+'.csv'),'07_cells,07_states,log.npz,figure09/cells')
 pd.DataFrame(rows,columns=['output','source','sha256']).to_csv(root/'Index.csv',index=False)
